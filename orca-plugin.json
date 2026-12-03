@@ -1,0 +1,41 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "id": "sweep",
+  "name": "Sweep",
+  "version": "1.0.0",
+  "description": "One click in the status bar clears the open project's build output. Deep also clears node_modules, .venv and other dependencies. Never touches git-tracked files.",
+  "author": { "name": "mathiassol", "url": "https://github.com/mathiassol" },
+  "repository": "https://github.com/mathiassol/orca-sweep",
+  "homepage": "https://github.com/mathiassol/orca-sweep",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "engines": { "orca": ">=1.4.248" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "commands": [
+      { "id": "sweep.clean", "title": "Sweep: Clean build output", "when": "workspace" },
+      { "id": "sweep.deep", "title": "Sweep: Deep clean (build output + dependencies)", "when": "workspace" }
+    ],
+    "statusBarItems": [
+      {
+        "id": "sweep",
+        "text": "Clean",
+        "icon": "delete",
+        "tooltip": "Remove this project's build output (keeps dependencies)",
+        "command": "sweep.clean"
+      },
+      {
+        "id": "deep",
+        "text": "Deep",
+        "icon": "package",
+        "tooltip": "Remove build output and dependencies (click twice to confirm)",
+        "command": "sweep.deep"
+      }
+    ],
+    "events": [{ "on": "workspace.changed" }]
+  },
+  "capabilities": [{ "kind": "workspace:read" }]
+}
