@@ -1,0 +1,41 @@
+# Builds Sweep's Windows menu handler from the tagged source and attaches it to the release,
+# where windows/install.ps1 downloads it. Binaries are never committed to the repository.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows-menu:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Test
+        run: cargo test --release --manifest-path windows/menu/Cargo.toml
+
+      - name: Build
+        run: cargo build --release --manifest-path windows/menu/Cargo.toml
+
+      - name: Check the version matches the tag
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw orca-plugin.json | ConvertFrom-Json).version
+          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "orca-plugin.json says $version but the tag is $env:GITHUB_REF_NAME" }
+
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd windows/menu/target/release
+          sha256sum sweep_menu.dll sweep.exe > SHA256SUMS.txt
+          tag="$GITHUB_REF_NAME"
+          gh release view "$tag" >/dev/null 2>&1 || gh release create "$tag" --title "Sweep $tag" --generate-notes
+          gh release upload "$tag" sweep_menu.dll sweep.exe SHA256SUMS.txt --clobber

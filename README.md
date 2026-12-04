@@ -46,12 +46,20 @@ Then right-click any folder, or the empty space inside one, and pick **Sweep**:
 Right-clicking a folder that holds many projects (such as `~/projects`) cleans all of them, and
 each project is protected by its own git.
 
-On Windows 11, Sweep is under **Show more options**, or Shift + right-click to go straight there.
+**On Windows 11 it sits in the main right-click menu**, next to *Open in Terminal*, with no "Show
+more options" needed. Like Zed and VS Code, Sweep registers a small app package that hosts a
+native menu handler (`windows/menu`, written in Rust). The handler runs in its own process, so
+it can never crash Explorer. GitHub Actions builds it from the tagged source for every release.
+This needs **Developer Mode** (Settings → System → For developers), because the package isn't
+signed with a paid certificate. Without Developer Mode, or with `-Classic`, Sweep uses the
+classic menu instead: **Show more options**, or Shift + right-click.
+
 It needs Node.js 22.18 or newer; the installer offers to install it with winget when it's missing.
 To remove it, go to **Settings → Apps → Sweep → Uninstall**.
 
 The same tool works in any terminal, on any OS:
-`node cli/sweep.ts clean|deep|preview [folder]`.
+`node cli/sweep.ts clean|deep|preview [folder]`. On Windows the installed copy is also
+`%LOCALAPPDATA%\Sweep\windows\sweep.exe clean .`.
 
 ## What it will never delete
 
@@ -83,4 +91,7 @@ node cli/sweep.ts preview . # try the engine from a terminal
 ```
 
 The rules are in [`src/rules.ts`](src/rules.ts). One line per folder type, so adding one is easy.
-`node scripts/make-icon.mjs` regenerates the icons.
+`node scripts/make-icon.mjs` regenerates the icons. The Windows menu handler builds with
+`cargo build --release --manifest-path windows/menu/Cargo.toml`; `windows/install.ps1` run from a
+checkout uses that local build, and `cargo run --release --example probe -- com <folder>`
+exercises it through the registered package, the same way Explorer does.

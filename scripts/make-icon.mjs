@@ -90,4 +90,6 @@ const root = new URL('..', import.meta.url)
 writeFileSync(new URL('images/icon.png', root), render(256))
 const sizes = [16, 20, 24, 32, 40, 48, 64, 256]
 writeFileSync(new URL('windows/sweep.ico', root), ico(sizes.map((size) => ({ size, data: render(size) }))))
-console.log('wrote images/icon.png and windows/sweep.ico')
+// Logos for the Windows app package (AppxManifest.xml).
+for (const size of [44, 50, 150]) writeFileSync(new URL(`windows/logo-${size}.png`, root), render(size))
+console.log('wrote images/icon.png, windows/sweep.ico and windows/logo-*.png')
