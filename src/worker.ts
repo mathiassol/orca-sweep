@@ -1,9 +1,9 @@
 // Sweep: one click in the status bar removes the focused workspace's build output.
 // "Deep" also removes dependencies (node_modules, .venv, Pods…) and asks for a second click.
 import type { OrcaWorkerApi } from 'orca/worker'
-import { formatBytes, removeTargets, type Result } from './remove'
-import type { Mode } from './rules'
-import { plan } from './scan'
+import { formatBytes, removeTargets, type Result } from './remove.ts'
+import type { Mode } from './rules.ts'
+import { measure, plan } from './scan.ts'
 
 type ItemId = 'sweep' | 'deep'
 type Icon = 'delete' | 'package' | 'search' | 'refresh' | 'check' | 'warning' | 'error' | 'zap'
@@ -12,7 +12,7 @@ type Fields = { text?: string; icon?: Icon; tone?: Tone; tooltip?: string; visib
 type Workspace = { name: string; path: string }
 type Resolved = { ok: true; ws: Workspace } | { ok: false; reason: string; hide: boolean }
 
-const CONFIRM_MS = 6000
+const CONFIRM_MS = 8000
 const RESULT_MS = 8000
 const LIGHT_HINT = 'dist, build, .next, target, __pycache__, bin/obj… Keeps dependencies.'
 const DEEP_HINT = 'Build output plus node_modules, .venv, Pods, vendor, Unity Library… Click twice to confirm.'
@@ -157,19 +157,24 @@ export default function activate(orca: OrcaWorkerApi): void {
 
       // Deep clean deletes dependencies: show what it found and wait for a second click.
       if (mode === 'full' && !confirmed) {
-        armed = { root: ws.path, until: Date.now() + CONFIRM_MS }
+        const arming = { root: ws.path, until: Date.now() + CONFIRM_MS }
+        armed = arming
         const names = found.targets.map((t) => t.rel)
         const list = names.slice(0, 8).join(', ') + (names.length > 8 ? ` +${names.length - 8} more` : '')
-        await hold(
-          'deep',
-          {
-            text: `Confirm: delete ${count || found.targets.length} folder${(count || found.targets.length) === 1 ? '' : 's'}`,
-            icon: 'warning',
-            tone: 'danger',
-            tooltip: `Click again within ${CONFIRM_MS / 1000}s to delete from ${ws.name}: ${list}`
-          },
-          CONFIRM_MS
-        )
+        const n = count || found.targets.length
+        const label = `Confirm: delete ${n} folder${n === 1 ? '' : 's'}`
+        const tooltip = `Click again within ${CONFIRM_MS / 1000}s to delete from ${ws.name}: ${list}`
+        await hold('deep', { text: label, icon: 'warning', tone: 'danger', tooltip }, CONFIRM_MS)
+        // Fill in how much that is while the person decides. Read-only; stops when disarmed.
+        const stop = new AbortController()
+        const watch = setInterval(() => armed !== arming && stop.abort(), 250)
+        void measure(found.targets, undefined, stop.signal)
+          .then(({ bytes, complete }) => {
+            if (complete && armed === arming) {
+              void update('deep', { text: `${label} · ${formatBytes(bytes)}`, tooltip })
+            }
+          })
+          .finally(() => clearInterval(watch))
         return `Run Deep clean again within ${CONFIRM_MS / 1000}s to confirm: ${list}`
       }
 

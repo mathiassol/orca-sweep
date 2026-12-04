@@ -4,8 +4,8 @@
 import { randomBytes } from 'node:crypto'
 import { promises as fs, type Dirent } from 'node:fs'
 import path from 'node:path'
-import { TRASH_PREFIX } from './rules'
-import type { Target } from './scan'
+import { TRASH_PREFIX } from './rules.ts'
+import type { Target } from './scan.ts'
 
 export type Removed = { rel: string; bytes: number }
 export type Skipped = { rel: string; reason: string }

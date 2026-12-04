@@ -29,6 +29,7 @@ const GRADLE = ['build.gradle', 'build.gradle.kts', 'settings.gradle', 'settings
 const DOTNET = ['*.csproj', '*.fsproj', '*.vbproj']
 const UNITY = ['Assets', 'ProjectSettings']
 const UNREAL = ['*.uproject', '*.uplugin']
+const VS = ['*.sln', '*.slnx', '*.vcxproj']
 
 const build = (name: string | RegExp, extra: Omit<Rule, 'name' | 'kind'> = {}): Rule => ({
   name,
@@ -101,6 +102,20 @@ export const RULES: readonly Rule[] = [
   build('Logs', { allMarkers: UNITY }),
   build('Binaries', { markers: UNREAL }),
   build('Intermediate', { markers: UNREAL }),
+  // vcpkg (its root holds a .vcpkg-root marker): build trees and package staging are scratch
+  build('buildtrees', { markers: ['.vcpkg-root'] }),
+  build('packages', { markers: ['.vcpkg-root'] }),
+  // Visual Studio C/C++ (platform and configuration folders beside the project or solution)
+  ...['x64', 'x86', 'ARM64', 'Win32', 'Debug', 'Release'].map((name) =>
+    build(name, { markers: VS, needsGit: true })
+  ),
+  // Static sites and misc tool caches
+  build('.swc', { markers: NODE }),
+  build('cache', { parentName: '.vitepress' }),
+  build('dist', { parentName: '.vitepress' }),
+  build('.sass-cache'),
+  build('.jekyll-cache', { markers: ['_config.yml'] }),
+  build('_site', { markers: ['_config.yml'], needsGit: true }),
   // Serverless
   build('.serverless', { markers: ['serverless.yml', 'serverless.yaml', 'serverless.ts'] }),
   build('.aws-sam', { markers: ['template.yaml', 'template.yml', 'samconfig.toml'] }),
@@ -126,6 +141,13 @@ export const RULES: readonly Rule[] = [
   deps('deps', { markers: ['mix.exs'] }),
   deps('_opam'),
   deps('.terraform'),
+  deps('downloads', { markers: ['.vcpkg-root'] }), // source archive cache, re-downloaded on demand
+  deps('installed', { markers: ['.vcpkg-root'] }),
+  deps('vcpkg_installed', { markers: ['vcpkg.json'] }),
+  deps('.direnv'),
+  deps('.pixi', { markers: ['pixi.toml', 'pyproject.toml'] }),
+  deps('packages', { markers: ['*.sln', '*.slnx'], needsGit: true }), // old-style NuGet
+  deps('.vs', { markers: [...VS, 'CMakeLists.txt'] }), // IDE cache; can reach gigabytes
   deps('Library', { allMarkers: UNITY }),
   deps('DerivedDataCache', { markers: ['*.uproject'] })
 ]
@@ -142,7 +164,8 @@ function markerPresent(marker: string, siblings: ReadonlySet<string>): boolean {
   return siblings.has(marker)
 }
 
-/** The first rule a directory matches on name and siblings (the `contains` check is async). */
+/** Every rule a directory matches on name and siblings, in table order; the caller takes the
+ *  first that also passes its async checks (`contains`, git). */
 export function matchRules(
   dirName: string,
   parentName: string,
